@@ -1,0 +1,2990 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zalo QR Code Generator</title>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 100%;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .qr-container {
+            margin-top: 30px;
+            text-align: center;
+            display: none;
+        }
+
+        .qr-container.show {
+            display: block;
+        }
+
+        .qr-image {
+            max-width: 100%;
+            border: 8px solid #f0f0f0;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            background: white;
+            padding: 20px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+            color: #667eea;
+            font-weight: 500;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .error {
+            display: none;
+            margin-top: 20px;
+            padding: 12px;
+            background: #fee;
+            border: 1px solid #fcc;
+            border-radius: 8px;
+            color: #c33;
+            font-size: 14px;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        .success {
+            display: none;
+            margin-top: 20px;
+            padding: 12px;
+            background: #efe;
+            border: 1px solid #cfc;
+            border-radius: 8px;
+            color: #3c3;
+            font-size: 14px;
+        }
+
+        .success.show {
+            display: block;
+        }
+
+        .info {
+            margin-top: 20px;
+            padding: 12px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .status {
+            display: none;
+            margin-top: 20px;
+            padding: 12px;
+            background: #e3f2fd;
+            border: 1px solid #90caf9;
+            border-radius: 8px;
+            color: #1976d2;
+            font-size: 14px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .status.show {
+            display: block;
+        }
+
+        .status.success {
+            background: #e8f5e9;
+            border-color: #81c784;
+            color: #2e7d32;
+        }
+
+        .status-checking {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid #1976d2;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .status.success .status-checking {
+            display: none;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            color: #666;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .tab:hover {
+            color: #667eea;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Layout 3 cột */
+        .three-column-layout {
+            display: flex;
+            gap: 20px;
+            height: calc(100vh - 200px);
+            min-height: 600px;
+            margin-top: 20px;
+        }
+
+        .column-left {
+            flex: 0 0 300px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: #fff;
+            overflow: hidden;
+        }
+
+        .column-center {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: #fff;
+            overflow: hidden;
+        }
+
+        .column-right {
+            flex: 0 0 400px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: #fff;
+            overflow: hidden;
+        }
+
+        .column-header {
+            padding: 15px;
+            background: #f5f5f5;
+            border-bottom: 1px solid #e0e0e0;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .column-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        .users-list, .threads-list, .messages-list {
+            max-height: none;
+            overflow-y: auto;
+            margin-top: 0;
+            border: none;
+            border-radius: 0;
+            padding: 0;
+        }
+
+        .user-item, .thread-item, .message-item {
+            padding: 12px;
+            margin-bottom: 10px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .user-item:hover, .thread-item:hover {
+            background: #e3f2fd;
+            transform: translateX(5px);
+        }
+
+        .user-item.selected, .thread-item.selected {
+            background: #667eea;
+            color: white;
+        }
+
+
+        .user-status-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
+            margin-left: 8px;
+            text-transform: uppercase;
+        }
+
+        .user-status-badge.revoked {
+            background: #ff5252;
+            color: white;
+        }
+
+        .user-status-badge.inactive {
+            background: #ff9800;
+            color: white;
+        }
+
+        .user-status-badge.active {
+            background: #4caf50;
+            color: white;
+        }
+
+        .user-item {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .user-delete-btn {
+            margin-left: auto;
+            padding: 6px 12px;
+            background: #ff5252;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            opacity: 0.8;
+        }
+
+        .user-delete-btn:hover {
+            background: #d32f2f;
+            opacity: 1;
+            transform: scale(1.05);
+        }
+
+        .user-delete-btn:active {
+            transform: scale(0.95);
+        }
+
+        .user-delete-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .message-item {
+            cursor: default;
+            background: #fff;
+            border-left: 3px solid #667eea;
+            margin-bottom: 8px;
+        }
+
+        .message-item.is-self {
+            border-left-color: #4caf50;
+            background: #e8f5e9;
+        }
+
+        .user-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-right: 12px;
+            vertical-align: middle;
+        }
+
+        .user-info {
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        .user-name {
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .user-id {
+            font-size: 12px;
+            color: #999;
+            margin-top: 4px;
+        }
+
+        .thread-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .thread-id {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .thread-meta {
+            font-size: 12px;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        .message-content {
+            margin-top: 8px;
+            font-size: 14px;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .message-sender {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .message-time {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin: 20px 0 10px 0;
+            color: #333;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .back-btn {
+            margin-bottom: 15px;
+            padding: 8px 16px;
+            background: #f5f5f5;
+            color: #333;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .back-btn:hover {
+            background: #e0e0e0;
+        }
+
+        /* Chat Container Styles */
+        #chatContainer {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #e0e0e0;
+            border-radius: 12px;
+            background: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .chat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .chat-header-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .chat-header-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .chat-header-name {
+            font-weight: 600;
+            font-size: 16px;
+            color: #333;
+        }
+
+        .chat-header-id {
+            font-size: 12px;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 16px;
+            min-height: 0;
+            background: #fafafa;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 10px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        .chat-input-area {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .chat-input-wrapper {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #f5f5f5;
+            border-radius: 24px;
+            padding: 6px 12px;
+        }
+
+        .chat-input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            font-size: 14px;
+            padding: 8px 12px;
+            outline: none;
+        }
+
+        .chat-file-btn, .chat-send-btn {
+            width: 36px;
+            height: 36px;
+            border: none;
+            background: #667eea;
+            color: white;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .chat-file-btn:hover, .chat-send-btn:hover {
+            background: #5568d3;
+        }
+
+        .chat-file-btn {
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .chat-file-btn:hover {
+            background: #e0e0e0;
+        }
+
+        /* Message Bubble Styles */
+        .message-bubble {
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message-bubble.sent {
+            align-items: flex-end;
+        }
+
+        .message-bubble.received {
+            align-items: flex-start;
+        }
+
+        .message-bubble.received.unread {
+            position: relative;
+        }
+
+        .message-bubble.received.unread::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: #2196f3;
+            border-radius: 2px;
+        }
+
+        .message-bubble.received.unread .message-bubble-content {
+            background: #e3f2fd;
+            border-left: 2px solid #2196f3;
+        }
+
+        .message-sender-name {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 4px;
+            padding: 0 8px;
+        }
+
+        .message-bubble-content {
+            max-width: 70%;
+            padding: 10px 14px;
+            border-radius: 18px;
+            word-wrap: break-word;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message-bubble.sent .message-bubble-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message-bubble.received .message-bubble-content {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 4px;
+        }
+
+        .message-bubble-image, .message-bubble-sticker {
+            max-width: 100%;
+            border-radius: 12px;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+
+        .message-bubble-file {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+        }
+
+        .empty-chat {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Zalo QR Code Generator</h1>
+        <p class="subtitle">Tạo mã QR để đăng nhập Zalo và quản lý tin nhắn</p>
+        
+        <!-- Socket Status Indicator -->
+        <div id="socketStatus" style="text-align: center; padding: 8px; margin-bottom: 15px; border-radius: 6px; background: #f5f5f5; font-size: 12px; color: #666;">
+            Socket.IO: Chưa kết nối
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('auth')">Authentication</button>
+            <button class="tab" onclick="switchTab('qr')">QR Code</button>
+            <button class="tab" onclick="switchTab('users')">Users & Messages</button>
+        </div>
+
+        <!-- Tab: Authentication -->
+        <div class="tab-content active" id="authTab">
+            <div class="form-group">
+                <label for="access_token">Access Token</label>
+                <input 
+                    type="text" 
+                    id="access_token" 
+                    name="access_token" 
+                    placeholder="Nhập Access Token (JWT)"
+                    required
+                >
+                <div class="info" style="margin-top: 10px;">
+                    <strong>Lưu ý:</strong> Bạn cần có Access Token để sử dụng các tính năng. 
+                    Token sẽ được lưu trong localStorage sau khi nhập.
+                </div>
+            </div>
+            <button type="button" id="saveTokenBtn">
+                Lưu Token
+            </button>
+            <div class="success" id="tokenSuccess"></div>
+            <div class="error" id="tokenError"></div>
+        </div>
+
+        <!-- Tab: QR Code -->
+        <div class="tab-content" id="qrTab">
+        <form id="qrForm">
+            <button type="submit" id="generateBtn">
+                Tạo QR Code
+            </button>
+        </form>
+
+        <div class="loading" id="loading">
+            Đang tạo QR code...
+        </div>
+
+        <div class="error" id="error"></div>
+        <div class="success" id="success"></div>
+
+        <div class="status" id="status">
+            <span class="status-checking"></span>
+            <span id="statusText">Đang chờ quét QR code...</span>
+        </div>
+
+        <div class="qr-container" id="qrContainer">
+            <h3 style="margin-bottom: 20px; color: #333;">Quét mã QR này bằng Zalo</h3>
+            <img id="qrImage" class="qr-image" alt="QR Code">
+        </div>
+
+        <div class="info">
+            <strong>Hướng dẫn:</strong><br>
+            1. Đảm bảo bạn đã nhập Access Token ở tab Authentication<br>
+            2. Nhấn "Tạo QR Code"<br>
+            3. Mở ứng dụng Zalo trên điện thoại<br>
+            4. Quét mã QR để đăng nhập
+        </div>
+        </div>
+
+    <!-- Tab: Users & Messages -->
+    <div class="tab-content" id="usersTab">
+        <div style="display: flex; gap: 10px; margin-top: 10px; margin-bottom: 10px;">
+            <button type="button" id="loadUsersBtn">
+                Lấy danh sách Zalo CN
+            </button>
+            <button type="button" id="loadFriendsBtn" style="background: #4caf50;">
+                👥 Lấy danh sách bạn bè
+            </button>
+        </div>
+
+        <div class="loading" id="usersLoading">Đang tải...</div>
+        <div class="error" id="usersError"></div>
+
+        <!-- Layout 3 cột -->
+        <div class="three-column-layout" id="threeColumnLayout" style="display: none;">
+            <!-- Cột trái: Danh sách Zalo CN -->
+            <div class="column-left">
+                <div class="column-header">
+                    Danh sách Zalo CN
+                </div>
+                <div class="column-content">
+                    <div class="users-list" id="usersList"></div>
+                </div>
+            </div>
+
+            <!-- Cột giữa: Tìm phone + Danh sách threads -->
+            <div class="column-center">
+                <div class="column-header" id="centerColumnHeader">
+                    <span id="threadsTitle">Danh sách Threads</span>
+                </div>
+                <div class="column-content">
+                    <!-- Tìm user theo số điện thoại - chỉ hiển thị sau khi chọn Zalo CN -->
+                    <div id="findUserSection" style="display: none; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #eee;">
+                        <h3 style="margin-bottom: 10px; color: #333; font-size: 16px;">Tìm user theo số điện thoại</h3>
+                        <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                            <input 
+                                type="text" 
+                                id="phoneNumberInput" 
+                                placeholder="Nhập số điện thoại (ví dụ: 0909090909)" 
+                                style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px;"
+                            />
+                            <button type="button" id="findUserBtn" style="width: auto; padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                                🔍 Tìm user
+                            </button>
+                        </div>
+                        <div id="findUserResult" style="display: none; margin-top: 15px;"></div>
+                    </div>
+                    <!-- Friends list section -->
+                    <div id="friendsSection" style="display: none; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #eee;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                            <h3 style="margin: 0; color: #333; font-size: 16px;">Danh sách bạn bè</h3>
+                            <div id="friendsInfo" style="font-size: 12px; color: #666;"></div>
+                        </div>
+                        <div id="friendsList" style="max-height: 400px; overflow-y: auto;"></div>
+                    </div>
+                    <div class="threads-list" id="threadsList"></div>
+                </div>
+            </div>
+
+            <!-- Cột phải: Chi tiết thread (Chat) -->
+            <div class="column-right">
+                <div class="column-header" id="rightColumnHeader">
+                    <span id="chatTitle">Chat</span>
+                </div>
+                <div class="column-content" style="padding: 0; display: flex; flex-direction: column;">
+                    <!-- Chat Container -->
+                    <div id="chatContainer" style="display: none; flex: 1; display: flex; flex-direction: column; height: 100%;">
+            <!-- Chat Header -->
+            <div class="chat-header" id="chatHeader">
+                <div class="chat-header-info">
+                    <img id="chatHeaderAvatar" class="chat-header-avatar" src="" alt="Avatar" style="display: none;">
+                    <div>
+                        <div class="chat-header-name" id="chatHeaderName">Chat</div>
+                        <div class="chat-header-id" id="chatHeaderId">Thread ID: -</div>
+                    </div>
+                </div>
+                <div style="font-size: 12px; opacity: 0.9;">
+                    <span id="chatHeaderType"></span>
+                </div>
+            </div>
+
+            <!-- Chat Messages Area -->
+            <div class="chat-messages" id="chatMessages">
+                <div class="empty-chat">Chọn một thread để xem tin nhắn</div>
+            </div>
+
+            <!-- Chat Input Area -->
+            <div class="chat-input-area">
+                <input 
+                    type="file" 
+                    id="sendFileInput" 
+                    style="display: none;"
+                    onchange="sendFileMessage()"
+                >
+                <button 
+                    type="button" 
+                    class="chat-file-btn"
+                    onclick="document.getElementById('sendFileInput').click()"
+                    title="Gửi file"
+                >
+                    📎
+                </button>
+                <div class="chat-input-wrapper">
+                    <input 
+                        type="text" 
+                        id="sendMessageInput" 
+                        class="chat-input"
+                        placeholder="Nhập tin nhắn..."
+                        onkeypress="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(); }"
+                    >
+                    <button 
+                        type="button" 
+                        class="chat-send-btn"
+                        onclick="sendMessage()"
+                        title="Gửi tin nhắn"
+                    >
+                        ➤
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api/v1/zalo/generate/qr';
+        const STATUS_API_BASE = '/api/v1/zalo/qr';
+        const USERS_API_BASE = '/api/v1/zalo/users';
+        const THREADS_API_BASE = '/api/v1/zalo/threads/user';
+        const MESSAGES_API_BASE = '/api/v1/zalo/messages/thread';
+        const FRIENDS_API_BASE = '/api/v1/zalo/friends';
+        const SOCKET_URL = '';
+        const FILE_UPLOAD_API = '/api/v1/zalo/messages/file';
+
+        // Get access token from localStorage
+        function getAccessToken() {
+            return localStorage.getItem('zalo_access_token') || '';
+        }
+
+        function setAccessToken(token) {
+            localStorage.setItem('zalo_access_token', token);
+            // Reconnect socket if token changed
+            if (socket && socket.connected) {
+                socket.disconnect();
+                connectSocket();
+            }
+        }
+
+        let currentUserId = null;
+        let loadedUsers = []; // Lưu danh sách users đã load
+        let currentThreadId = null;
+        let currentThreadType = null; // 'user' or 'group'
+        let socket = null;
+
+        // Authentication
+        const accessTokenInput = document.getElementById('access_token');
+        const saveTokenBtn = document.getElementById('saveTokenBtn');
+        const tokenSuccess = document.getElementById('tokenSuccess');
+        const tokenError = document.getElementById('tokenError');
+
+        // Load saved token and connect socket
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedToken = getAccessToken();
+            if (savedToken) {
+                accessTokenInput.value = savedToken;
+                connectSocket();
+            }
+        });
+
+        // Socket.IO connection
+        function connectSocket() {
+            const token = getAccessToken();
+            if (!token) {
+                console.log('No access token, skipping socket connection');
+                return;
+            }
+
+            // Disconnect existing socket if any
+            if (socket) {
+                socket.disconnect();
+            }
+
+            // Connect to Socket.IO server
+            socket = io(SOCKET_URL, {
+                auth: {
+                    token: token
+                },
+                transports: ['websocket', 'polling']
+            });
+
+            socket.on('connect', () => {
+                console.log('✅ Socket.IO connected');
+                updateSocketStatus('Đã kết nối', true);
+            });
+
+            socket.on('disconnect', (reason) => {
+                console.log('❌ Socket.IO disconnected:', reason);
+                updateSocketStatus('Đã ngắt kết nối', false);
+            });
+
+            socket.on('connect_error', (error) => {
+                console.error('Socket.IO connection error:', error);
+                updateSocketStatus('Lỗi kết nối: ' + error.message, false);
+            });
+
+            // Listen for new Zalo messages
+            socket.on('zalo:message', (data) => {
+                console.log('📨 Received new message:', data);
+                handleNewMessage(data);
+            });
+
+            // Listen for zalo:set-user-threads responses
+            socket.on('zalo:set-user-threads:success', (data) => {
+                console.log('✅ User threads updated successfully:', data);
+            });
+
+            socket.on('zalo:set-user-threads:error', (data) => {
+                console.error('❌ Error setting user threads:', data);
+            });
+
+            // Ping/Pong to keep connection alive
+            socket.on('pong', () => {
+                console.log('Received pong');
+            });
+
+            // Send ping periodically
+            setInterval(() => {
+                if (socket && socket.connected) {
+                    socket.emit('ping');
+                }
+            }, 30000);
+        }
+
+        // Socket status indicator
+        function updateSocketStatus(message, isConnected) {
+            const statusElement = document.getElementById('socketStatus');
+            if (statusElement) {
+                const statusText = isConnected ? '✅ Socket.IO: ' : '❌ Socket.IO: ';
+                statusElement.textContent = statusText + message;
+                statusElement.style.color = isConnected ? '#4caf50' : '#c33';
+                statusElement.style.background = isConnected ? '#e8f5e9' : '#ffebee';
+            }
+        }
+
+        saveTokenBtn.addEventListener('click', () => {
+            const token = accessTokenInput.value.trim();
+            if (!token) {
+                tokenError.textContent = 'Vui lòng nhập Access Token';
+                tokenError.classList.add('show');
+                tokenSuccess.classList.remove('show');
+                return;
+            }
+            setAccessToken(token);
+            tokenSuccess.textContent = 'Token đã được lưu thành công! Đang kết nối Socket.IO...';
+            tokenSuccess.classList.add('show');
+            tokenError.classList.remove('show');
+            connectSocket();
+        });
+
+        const form = document.getElementById('qrForm');
+        const generateBtn = document.getElementById('generateBtn');
+        const loading = document.getElementById('loading');
+        const errorDiv = document.getElementById('error');
+        const successDiv = document.getElementById('success');
+        const statusDiv = document.getElementById('status');
+        const statusText = document.getElementById('statusText');
+        const qrContainer = document.getElementById('qrContainer');
+        const qrImage = document.getElementById('qrImage');
+
+        let currentQrCodeActionId = null;
+        let pollingInterval = null;
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const accessToken = getAccessToken();
+            if (!accessToken) {
+                showError('Vui lòng nhập và lưu Access Token ở tab Authentication');
+                switchTab('auth');
+                return;
+            }
+
+            // Stop any existing polling
+            stopPolling();
+
+            // Reset UI
+            hideAllMessages();
+            qrContainer.classList.remove('show');
+            statusDiv.classList.remove('show');
+            generateBtn.disabled = true;
+            loading.classList.add('show');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'GET',
+                    headers: {
+                        'accept': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        throw new Error(data.message || 'Access token không hợp lệ. Vui lòng kiểm tra lại token.');
+                    }
+                    throw new Error(data.message || 'Lỗi khi tạo QR code');
+                }
+
+                if (data.success && data.base64 && data.qr_code_action_id) {
+                    // Hiển thị QR code
+                    qrImage.src = `data:image/png;base64,${data.base64}`;
+                    qrContainer.classList.add('show');
+                    showSuccess('QR code đã được tạo thành công!');
+
+                    // Start polling for login status
+                    currentQrCodeActionId = data.qr_code_action_id;
+                    startPolling();
+                } else {
+                    throw new Error('Không nhận được QR code từ server');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showError(error.message || 'Có lỗi xảy ra khi tạo QR code. Vui lòng thử lại.');
+            } finally {
+                generateBtn.disabled = false;
+                loading.classList.remove('show');
+            }
+        });
+
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.classList.add('show');
+            successDiv.classList.remove('show');
+            statusDiv.classList.remove('show');
+        }
+
+        function showSuccess(message) {
+            successDiv.textContent = message;
+            successDiv.classList.add('show');
+            errorDiv.classList.remove('show');
+        }
+
+        function hideAllMessages() {
+            errorDiv.classList.remove('show');
+            successDiv.classList.remove('show');
+            statusDiv.classList.remove('show');
+        }
+
+        function showStatus(message, isSuccess = false) {
+            statusText.textContent = message;
+            statusDiv.classList.remove('success');
+            if (isSuccess) {
+                statusDiv.classList.add('success');
+            }
+            statusDiv.classList.add('show');
+        }
+
+        function startPolling() {
+            if (!currentQrCodeActionId) return;
+
+            // Show initial status
+            showStatus('Đang chờ quét QR code...', false);
+
+            // Check immediately
+            checkLoginStatus();
+
+            // Then check every 2 seconds
+            pollingInterval = setInterval(() => {
+                checkLoginStatus();
+            }, 3500);
+        }
+
+        function stopPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+            }
+            currentQrCodeActionId = null;
+            statusDiv.classList.remove('show');
+        }
+
+        async function checkLoginStatus() {
+            if (!currentQrCodeActionId) {
+                stopPolling();
+                return;
+            }
+
+            try {
+                const accessToken = getAccessToken();
+                const response = await fetch(`${STATUS_API_BASE}/${currentQrCodeActionId}/status`, {
+                    method: 'GET',
+                    headers: {
+                        'accept': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        console.error('Access token không hợp lệ:', data.message);
+                        stopPolling();
+                        showError(data.message || 'Access token không hợp lệ. Vui lòng kiểm tra lại token.');
+                        return;
+                    }
+                    console.error('Error checking status:', data.message);
+                    return;
+                }
+
+                if (data.success && data.data) {
+                    if (data.data.is_logged_in) {
+                        // Login successful!
+                        stopPolling();
+                        showStatus('✅ Đăng nhập thành công!', true);
+                        showSuccess('Bạn đã đăng nhập thành công vào Zalo!');
+                    } else {
+                        // Still waiting
+                        showStatus('Đang chờ quét QR code...', false);
+                    }
+                }
+            } catch (error) {
+                console.error('Error checking login status:', error);
+                // Continue polling even if there's an error
+            }
+        }
+
+        // Tab switching
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // Show selected tab
+            if (tabName === 'auth') {
+                document.getElementById('authTab').classList.add('active');
+                document.querySelectorAll('.tab')[0].classList.add('active');
+            } else if (tabName === 'qr') {
+                document.getElementById('qrTab').classList.add('active');
+                document.querySelectorAll('.tab')[1].classList.add('active');
+            } else if (tabName === 'users') {
+                document.getElementById('usersTab').classList.add('active');
+                document.querySelectorAll('.tab')[2].classList.add('active');
+            }
+        }
+
+        // Users & Messages functionality
+        const loadUsersBtn = document.getElementById('loadUsersBtn');
+        const loadFriendsBtn = document.getElementById('loadFriendsBtn');
+        const usersLoading = document.getElementById('usersLoading');
+        const usersError = document.getElementById('usersError');
+        const usersList = document.getElementById('usersList');
+        const findUserBtn = document.getElementById('findUserBtn');
+        const phoneNumberInput = document.getElementById('phoneNumberInput');
+        const findUserResult = document.getElementById('findUserResult');
+        const findUserSection = document.getElementById('findUserSection');
+        const friendsSection = document.getElementById('friendsSection');
+        const friendsList = document.getElementById('friendsList');
+        const friendsInfo = document.getElementById('friendsInfo');
+        // usersTitle không còn tồn tại trong layout mới (đã tích hợp vào column header)
+        const threadsList = document.getElementById('threadsList');
+        const threadsTitle = document.getElementById('threadsTitle');
+        // messagesList element no longer exists, replaced by chatContainer
+        // const messagesList = document.getElementById('messagesList');
+        // messagesTitle không còn tồn tại trong layout mới
+
+        // Find user by phone number
+        findUserBtn.addEventListener('click', async () => {
+            const phoneNumber = phoneNumberInput.value.trim();
+            if (!phoneNumber) {
+                alert('Vui lòng nhập số điện thoại');
+                return;
+            }
+
+            const accessToken = getAccessToken();
+            if (!accessToken) {
+                alert('Vui lòng nhập và lưu Access Token ở tab Authentication');
+                switchTab('auth');
+                return;
+            }
+
+            await findUserByPhone(phoneNumber);
+        });
+
+        // Allow Enter key to search
+        phoneNumberInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                findUserBtn.click();
+            }
+        });
+
+        loadUsersBtn.addEventListener('click', async () => {
+            const accessToken = getAccessToken();
+            if (!accessToken) {
+                showUsersError('Vui lòng nhập và lưu Access Token ở tab Authentication');
+                switchTab('auth');
+                return;
+            }
+
+            await loadUsers();
+        });
+
+        // Load friends functionality
+        loadFriendsBtn.addEventListener('click', async () => {
+            const accessToken = getAccessToken();
+            if (!accessToken) {
+                showUsersError('Vui lòng nhập và lưu Access Token ở tab Authentication');
+                switchTab('auth');
+                return;
+            }
+
+            // Check if user is selected
+            if (!currentUserId) {
+                alert('Vui lòng chọn một Zalo CN từ danh sách trước khi lấy danh sách bạn bè');
+                return;
+            }
+
+            await loadFriends(currentUserId);
+        });
+
+        async function loadUsers() {
+            hideUsersMessages();
+            usersLoading.classList.add('show');
+            if (usersList) {
+                usersList.style.display = 'none';
+            }
+
+            try {
+                const accessToken = getAccessToken();
+                const response = await fetch(`${USERS_API_BASE}`, {
+                    method: 'GET',
+                    headers: {
+                        'accept': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        throw new Error('Access token không hợp lệ');
+                    }
+                    throw new Error(data.message || 'Lỗi khi lấy danh sách users');
+                }
+
+                if (data.success && data.data && data.data.length > 0) {
+                    loadedUsers = data.data; // Lưu danh sách users
+                    displayUsers(data.data);
+                } else {
+                    loadedUsers = []; // Reset danh sách
+                    usersList.innerHTML = '<div class="empty-state">Không tìm thấy user nào</div>';
+                    if (usersList) {
+                        usersList.style.display = 'block';
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading users:', error);
+                showUsersError(error.message || 'Có lỗi xảy ra khi tải danh sách users');
+            } finally {
+                usersLoading.classList.remove('show');
+            }
+        }
+
+        async function findUserByPhone(phoneNumber) {
+            findUserResult.style.display = 'none';
+            findUserBtn.disabled = true;
+            findUserBtn.textContent = 'Đang tìm...';
+
+            try {
+                // Lấy user_id từ currentUserId (phải chọn Zalo CN trước)
+                if (!currentUserId) {
+                    alert('Vui lòng chọn một Zalo CN từ danh sách trước khi tìm user theo số điện thoại.');
+                    findUserBtn.disabled = false;
+                    findUserBtn.textContent = '🔍 Tìm user';
+                    return;
+                }
+
+                const accessToken = getAccessToken();
+                const response = await fetch(`${USERS_API_BASE}/find?phone_number=${encodeURIComponent(phoneNumber)}&user_id=${encodeURIComponent(currentUserId)}`, {
+                    method: 'GET',
+                    headers: {
+                        'accept': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        throw new Error('Access token không hợp lệ');
+                    }
+                    throw new Error(data.message || 'Lỗi khi tìm user');
+                }
+
+                if (data.success && data.data) {
+                    displayFindUserResult(data.data, phoneNumber);
+                } else {
+                    findUserResult.innerHTML = `
+                        <div style="padding: 15px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px; color: #856404;">
+                            <strong>Không tìm thấy user</strong> với số điện thoại: ${escapeHtml(phoneNumber)}
+                        </div>
+                    `;
+                    findUserResult.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error finding user:', error);
+                findUserResult.innerHTML = `
+                    <div style="padding: 15px; background: #f8d7da; border: 1px solid #dc3545; border-radius: 6px; color: #721c24;">
+                        <strong>Lỗi:</strong> ${escapeHtml(error.message || 'Có lỗi xảy ra khi tìm user')}
+                    </div>
+                `;
+                findUserResult.style.display = 'block';
+            } finally {
+                findUserBtn.disabled = false;
+                findUserBtn.textContent = '🔍 Tìm user';
+            }
+        }
+
+        function displayFindUserResult(userData, phoneNumber) {
+            const avatar = userData.avatar || '';
+            const displayName = userData.display_name || userData.zalo_name || 'Không có tên';
+            const zaloName = userData.zalo_name || '';
+            const uid = userData.uid || '';
+            const globalId = userData.globalId || '';
+            const status = userData.status || '';
+            const gender = userData.gender === '1' ? 'Nam' : userData.gender === '0' ? 'Nữ' : 'Không xác định';
+            const dob = userData.dob ? new Date(userData.dob * 1000).toLocaleDateString('vi-VN') : 'Không có';
+            const cover = userData.cover || '';
+
+            findUserResult.innerHTML = `
+                <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                    <div style="display: flex; align-items: flex-start; gap: 20px; margin-bottom: 20px;">
+                        ${avatar ? `
+                            <img src="${escapeHtml(avatar)}" 
+                                 style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid #667eea;" 
+                                 onerror="this.style.display='none'">
+                        ` : ''}
+                        <div style="flex: 1;">
+                            <h3 style="margin: 0 0 10px 0; color: #333; font-size: 20px;">
+                                ${escapeHtml(displayName)}
+                            </h3>
+                            ${zaloName && zaloName !== displayName ? `
+                                <div style="color: #666; margin-bottom: 8px;">
+                                    <strong>Zalo name:</strong> ${escapeHtml(zaloName)}
+                                </div>
+                            ` : ''}
+                            <div style="color: #666; margin-bottom: 8px;">
+                                <strong>Số điện thoại:</strong> ${escapeHtml(phoneNumber)}
+                            </div>
+                            ${uid ? `
+                                <div style="color: #666; margin-bottom: 8px;">
+                                    <strong>User ID:</strong> <code style="background: #f5f5f5; padding: 2px 6px; border-radius: 4px; font-size: 12px;">${escapeHtml(uid)}</code>
+                                </div>
+                            ` : ''}
+                            ${globalId ? `
+                                <div style="color: #666; margin-bottom: 8px;">
+                                    <strong>Global ID:</strong> <code style="background: #f5f5f5; padding: 2px 6px; border-radius: 4px; font-size: 12px;">${escapeHtml(globalId)}</code>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                    
+                    ${cover && cover !== 'https://cover-talk.zadn.vn/default' ? `
+                        <div style="margin-bottom: 15px;">
+                            <img src="${escapeHtml(cover)}" 
+                                 style="width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px;" 
+                                 onerror="this.style.display='none'">
+                        </div>
+                    ` : ''}
+                    
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 20px;">
+                        ${status ? `
+                            <div>
+                                <strong style="color: #667eea;">Trạng thái:</strong>
+                                <div style="color: #666; margin-top: 4px;">${escapeHtml(status)}</div>
+                            </div>
+                        ` : ''}
+                        <div>
+                            <strong style="color: #667eea;">Giới tính:</strong>
+                            <div style="color: #666; margin-top: 4px;">${escapeHtml(gender)}</div>
+                        </div>
+                        <div>
+                            <strong style="color: #667eea;">Ngày sinh:</strong>
+                            <div style="color: #666; margin-top: 4px;">${escapeHtml(dob)}</div>
+                        </div>
+                    </div>
+                    
+                    ${uid ? `
+                        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee;">
+                            <button 
+                                onclick="startChatWithUser('${escapeHtml(uid)}', '${escapeHtml(displayName)}', '${escapeHtml(avatar)}')" 
+                                style="width: 100%; padding: 12px 20px; background: #4caf50; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.2s;"
+                                onmouseover="this.style.background='#45a049'"
+                                onmouseout="this.style.background='#4caf50'"
+                            >
+                                💬 Bắt đầu trò chuyện
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+            findUserResult.style.display = 'block';
+        }
+
+        async function startChatWithUser(foundUserId, userName, userAvatar) {
+            if (!foundUserId) {
+                alert('Không có User ID để bắt đầu trò chuyện');
+                return;
+            }
+
+            // Kiểm tra xem đã chọn Zalo CN chưa
+            if (!currentUserId) {
+                alert('Vui lòng chọn một Zalo CN từ danh sách trước khi bắt đầu trò chuyện');
+                return;
+            }
+
+            try {
+                // foundUserId là user_id của user vừa tìm được (sẽ là thread_id)
+                // currentUserId là user_id của Zalo CN hiện tại (đã được chọn trước đó)
+                
+                // Set thread info
+                currentThreadId = foundUserId; // Thread ID = user_id của user vừa tìm được
+                currentThreadType = 'user'; // Thread type là user
+
+                // Ẩn kết quả tìm kiếm (giữ nguyên danh sách threads)
+                findUserResult.style.display = 'none';
+
+                // Hiển thị layout 3 cột nếu chưa hiển thị
+                const threeColumnLayout = document.getElementById('threeColumnLayout');
+                if (threeColumnLayout) {
+                    threeColumnLayout.style.display = 'flex';
+                }
+                
+                // Đảm bảo threads list vẫn hiển thị (nếu đã có)
+                if (threadsList && currentUserId) {
+                    // Nếu threads list chưa hiển thị, có thể load lại
+                    if (threadsList.style.display === 'none' || threadsList.children.length === 0) {
+                        await loadThreads(currentUserId);
+                    }
+                }
+
+                // Hiển thị chat container
+                const chatContainer = document.getElementById('chatContainer');
+                const chatHeaderName = document.getElementById('chatHeaderName');
+                const chatHeaderId = document.getElementById('chatHeaderId');
+                const chatHeaderAvatar = document.getElementById('chatHeaderAvatar');
+                const rightColumnHeader = document.getElementById('rightColumnHeader');
+
+                if (chatContainer) {
+                    chatContainer.style.display = 'flex';
+                }
+                if (rightColumnHeader) {
+                    rightColumnHeader.innerHTML = `<span id="chatTitle">Chat</span>`;
+                }
+                if (chatHeaderName) {
+                    chatHeaderName.textContent = userName || 'Chat';
+                }
+                if (chatHeaderId) {
+                    chatHeaderId.textContent = `Thread ID: ${foundUserId}`;
+                }
+                if (chatHeaderAvatar && userAvatar) {
+                    chatHeaderAvatar.src = userAvatar;
+                    chatHeaderAvatar.style.display = 'block';
+                }
+
+                // Load messages của thread này
+                // userId (tham số đầu) = currentUserId (Zalo CN hiện tại)
+                // threadId (tham số thứ 2) = foundUserId (user_id của user vừa tìm được)
+                await loadMessages(currentUserId, foundUserId);
+            } catch (error) {
+                console.error('Error starting chat:', error);
+                alert(`Lỗi khi bắt đầu trò chuyện: ${error.message || 'Có lỗi xảy ra'}`);
+            }
+        }
+
+        async function deleteUser(userId, userName) {
+            // Confirm trước khi xóa
+            const confirmed = confirm(`Bạn có chắc chắn muốn xóa user "${userName}" (ID: ${userId})?\n\nHành động này sẽ xóa tất cả records của user này.`);
+            
+            if (!confirmed) {
+                return;
+            }
+
+            try {
+                const accessToken = getAccessToken();
+                if (!accessToken) {
+                    alert('Vui lòng nhập và lưu Access Token ở tab Authentication');
+                    switchTab('auth');
+                    return;
+                }
+
+                // Disable nút xóa trong lúc đang xóa
+                const deleteButtons = document.querySelectorAll('.user-delete-btn');
+                deleteButtons.forEach(btn => btn.disabled = true);
+
+                const response = await fetch(`${USERS_API_BASE}/${encodeURIComponent(userId)}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'accept': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        throw new Error('Access token không hợp lệ');
+                    }
+                    throw new Error(data.message || 'Lỗi khi xóa user');
+                }
+
+                if (data.success) {
+                    // Hiển thị thông báo thành công
+                    alert(`✅ ${data.message || 'Đã xóa user thành công'}`);
+                    
+                    // Reload lại danh sách users
+                    await loadUsers();
+                } else {
+                    throw new Error(data.message || 'Lỗi khi xóa user');
+                }
+            } catch (error) {
+                console.error('Error deleting user:', error);
+                alert(`❌ Lỗi: ${error.message || 'Có lỗi xảy ra khi xóa user'}`);
+            } finally {
+                // Enable lại các nút xóa
+                const deleteButtons = document.querySelectorAll('.user-delete-btn');
+                deleteButtons.forEach(btn => btn.disabled = false);
+            }
+        }
+
+        function displayUsers(users) {
+            if (!usersList) {
+                console.error('usersList element not found');
+                return;
+            }
+            
+            usersList.innerHTML = '';
+            users.forEach(user => {
+                const userItem = document.createElement('div');
+                
+                // Xác định trạng thái user
+                const isRevoked = user.is_revoked === true;
+                const isInactive = user.is_active === false;
+                const isActive = !isRevoked && user.is_active === true;
+                
+                // Thêm class dựa trên trạng thái
+                let itemClasses = 'user-item';
+                if (isRevoked) {
+                    itemClasses += ' revoked';
+                } else if (isInactive) {
+                    itemClasses += ' inactive';
+                }
+                userItem.className = itemClasses;
+                
+                // Tạo badge trạng thái
+                let statusBadge = '';
+                if (isRevoked) {
+                    statusBadge = '<span class="user-status-badge revoked">Đã đăng xuất</span>';
+                } else if (isInactive) {
+                    statusBadge = '<span class="user-status-badge inactive">Đã đăng xuất</span>';
+                } else if (isActive) {
+                    statusBadge = '<span class="user-status-badge active">Hoạt động</span>';
+                }
+                
+                userItem.innerHTML = `
+                    ${user.avatar ? `<img src="${user.avatar}" class="user-avatar" onerror="this.style.display='none'">` : ''}
+                    <div class="user-info" style="flex: 1;">
+                        <div class="user-name">
+                            ${user.display_name || 'Không có tên'}
+                            ${statusBadge}
+                        </div>
+                        <div class="user-id">User ID: ${user.user_id}</div>
+                    </div>
+                    <button class="user-delete-btn" onclick="event.stopPropagation(); deleteUser('${user.user_id}', '${escapeHtml(user.display_name || 'User')}')" title="Xóa user này">
+                        🗑️ Xóa
+                    </button>
+                `;
+                
+                // Cho phép click vào tất cả users (kể cả revoked hoặc inactive)
+                userItem.addEventListener('click', (e) => {
+                    // Không trigger nếu click vào nút xóa
+                    if (e.target.classList.contains('user-delete-btn') || e.target.closest('.user-delete-btn')) {
+                        return;
+                    }
+                    document.querySelectorAll('.user-item').forEach(item => item.classList.remove('selected'));
+                    userItem.classList.add('selected');
+                    currentUserId = user.user_id;
+                    
+                    // Hiển thị phần tìm user sau khi chọn Zalo CN
+                    if (findUserSection) {
+                        findUserSection.style.display = 'block';
+                    }
+                    
+                    // Ẩn friends section khi chọn user mới
+                    if (friendsSection) {
+                        friendsSection.style.display = 'none';
+                    }
+                    
+                    loadThreads(user.user_id);
+                });
+                
+                usersList.appendChild(userItem);
+            });
+            
+            // Hiển thị layout 3 cột
+            const threeColumnLayout = document.getElementById('threeColumnLayout');
+            if (threeColumnLayout) {
+                threeColumnLayout.style.display = 'flex';
+            }
+            
+            // Hiển thị users list trong cột trái
+            if (usersList) {
+                usersList.style.display = 'block';
+            }
+            
+            // Ẩn threads list và chat container
+            if (threadsList) {
+                threadsList.style.display = 'none';
+            }
+            const chatContainer = document.getElementById('chatContainer');
+            if (chatContainer) {
+                chatContainer.style.display = 'none';
+            }
+            
+            // Cập nhật header cột giữa
+            const centerColumnHeader = document.getElementById('centerColumnHeader');
+            if (centerColumnHeader) {
+                centerColumnHeader.innerHTML = '<span id="threadsTitle">Danh sách Threads</span>';
+            }
+            
+            // Ẩn phần tìm user khi load lại danh sách (reset)
+            if (findUserSection) {
+                findUserSection.style.display = 'none';
+            }
+            currentUserId = null; // Reset currentUserId
+        }
+
+        async function loadThreads(userId) {
+            threadsList.innerHTML = '<div class="empty-state">Đang tải threads...</div>';
+            threadsList.style.display = 'block';
+            
+            // Cập nhật header cột giữa
+            const centerColumnHeader = document.getElementById('centerColumnHeader');
+            if (centerColumnHeader) {
+                centerColumnHeader.innerHTML = '<span id="threadsTitle">Danh sách Threads</span>';
+            }
+
+            try {
+                const accessToken = getAccessToken();
+                const response = await fetch(`${THREADS_API_BASE}/${encodeURIComponent(userId)}?limit=100`, {
+                    method: 'GET',
+                    headers: {
+                        'accept': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Lỗi khi lấy danh sách threads');
+                }
+
+                let threads = [];
+                if (data.success && data.data && data.data.threads && data.data.threads.length > 0) {
+                    threads = data.data.threads;
+                    displayThreads(threads);
+                } else if (data.success && Array.isArray(data.data)) {
+                    // Fallback: nếu data là array trực tiếp
+                    threads = data.data;
+                    displayThreads(threads);
+                } else {
+                    threadsList.innerHTML = '<div class="empty-state">Không tìm thấy thread nào</div>';
+                }
+
+                // Emit user threads lên server qua Socket.IO
+                if (threads.length > 0 && socket && socket.connected) {
+                    const threadIds = threads
+                        .map(thread => thread.thread_id)
+                        .filter(threadId => threadId); // Lọc bỏ null/undefined
+
+                    if (threadIds.length > 0) {
+                        socket.emit('zalo:set-user-threads', {
+                            user_thread: [{
+                                user_id: userId,
+                                threads: [] || threadIds
+                            }]
+                        });
+                        console.log(`📤 Emitted user threads for user ${userId}:`, threadIds);
+                    }
+                } else if (threads.length > 0 && (!socket || !socket.connected)) {
+                    console.warn('⚠️ Socket.IO chưa kết nối, không thể emit user threads');
+                }
+            } catch (error) {
+                console.error('Error loading threads:', error);
+                threadsList.innerHTML = `<div class="empty-state" style="color: #c33;">Lỗi: ${error.message}</div>`;
+            }
+        }
+
+        function displayThreads(threads) {
+            threadsList.innerHTML = '';
+            threads.forEach(thread => {
+                const threadItem = document.createElement('div');
+                threadItem.className = 'thread-item';
+                
+                const lastMessage = thread.last_message_content || 'Không có tin nhắn';
+                const lastMessagePreview = typeof lastMessage === 'string' 
+                    ? (lastMessage.length > 50 ? lastMessage.substring(0, 50) + '...' : lastMessage)
+                    : JSON.stringify(lastMessage).substring(0, 50) + '...';
+                
+                // Lấy thông tin từ thread_info
+                let threadAvatar = '';
+                let threadName = '';
+                let threadType = '';
+                let threadBadge = '';
+                
+                if (thread.thread_info) {
+                    threadType = thread.thread_info.type || '';
+                    if (thread.thread_info.type === 'user') {
+                        threadAvatar = thread.thread_info.avatar || '';
+                        threadName = thread.thread_info.display_name || thread.thread_info.zalo_name || thread.thread_info.username || 'Không có tên';
+                        threadBadge = '<span style="background: #667eea; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 8px;">USER</span>';
+                    } else if (thread.thread_info.type === 'group') {
+                        threadAvatar = thread.thread_info.avatar || '';
+                        threadName = thread.thread_info.name || 'Không có tên';
+                        threadBadge = `<span style="background: #4caf50; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 8px;">GROUP (${thread.thread_info.total_member || 0} thành viên)</span>`;
+                    }
+                } else {
+                    threadName = `Thread: ${thread.thread_id}`;
+                }
+                
+                // Lấy thông tin người gửi tin nhắn cuối
+                let senderInfo = '';
+                if (thread.last_message_sender_info) {
+                    const sender = thread.last_message_sender_info;
+                    senderInfo = `
+                        <div style="display: flex; align-items: center; margin-top: 6px;">
+                            ${sender.avatar ? `<img src="${sender.avatar}" style="width: 24px; height: 24px; border-radius: 50%; margin-right: 6px; object-fit: cover;" onerror="this.style.display='none'">` : ''}
+                            <span style="font-size: 12px; color: #666;">
+                                ${sender.display_name || sender.zalo_name || sender.username || 'Người gửi'}: ${lastMessagePreview}
+                            </span>
+                        </div>
+                    `;
+                } else if (thread.last_message_sender_name) {
+                    senderInfo = `
+                        <div style="margin-top: 6px; font-size: 12px; color: #666; font-style: italic;">
+                            ${thread.last_message_sender_name}: ${lastMessagePreview}
+                        </div>
+                    `;
+                }
+                
+                // Message class badge
+                let messageClassBadge = '';
+                if (thread.message_class) {
+                    const badgeColor = thread.message_class === 'UserMessage' ? '#667eea' : '#4caf50';
+                    messageClassBadge = `<span style="background: ${badgeColor}; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 4px;">${thread.message_class}</span>`;
+                }
+                
+                threadItem.innerHTML = `
+                    <div style="display: flex; align-items: flex-start; justify-content: space-between;">
+                        <div style="display: flex; align-items: flex-start; flex: 1;">
+                            ${threadAvatar ? `<img src="${threadAvatar}" class="user-avatar" style="margin-right: 12px;" onerror="this.style.display='none'">` : ''}
+                            <div style="flex: 1;">
+                                <div style="display: flex; align-items: center; margin-bottom: 4px;">
+                                    <div class="thread-id" style="font-weight: 600; font-size: 16px;">${escapeHtml(threadName)}</div>
+                                    ${threadBadge}
+                                    ${messageClassBadge}
+                                    ${thread.unread_count > 0 ? `<span style="background: #f44336; color: white; padding: 2px 6px; border-radius: 10px; font-size: 11px; font-weight: 600; margin-left: 8px;">${thread.unread_count} chưa đọc</span>` : ''}
+                                </div>
+                                <div class="thread-meta" style="font-size: 12px; color: #666;">
+                                    ${thread.message_count} tin nhắn | 
+                                    Cuối: ${new Date(thread.last_message_at).toLocaleString('vi-VN')}
+                                </div>
+                                ${senderInfo}
+                                <div style="font-size: 11px; color: #999; margin-top: 4px;">
+                                    Thread ID: ${thread.thread_id}
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 4px; margin-left: 8px;">
+                            <button 
+                                onclick="event.stopPropagation(); markAllMessagesAsReadInThread('${escapeHtml(thread.thread_id)}');" 
+                                style="padding: 6px 12px; background: #4caf50; color: white; border: none; border-radius: 6px; font-size: 11px; font-weight: 500; cursor: pointer; white-space: nowrap;"
+                                title="Đánh dấu tất cả tin nhắn trong thread này đã đọc"
+                            >
+                                ✓ Đọc tất cả
+                            </button>
+                        </div>
+                    </div>
+                `;
+                threadItem.addEventListener('click', () => {
+                    document.querySelectorAll('.thread-item').forEach(item => item.classList.remove('selected'));
+                    threadItem.classList.add('selected');
+                    currentThreadId = thread.thread_id;
+                    // Determine thread type from message_class
+                    currentThreadType = thread.message_class === 'GroupMessage' ? 'group' : 'user';
+                    
+                    // Update chat header with thread info
+                    if (thread.thread_info) {
+                        const headerName = document.getElementById('chatHeaderName');
+                        const headerId = document.getElementById('chatHeaderId');
+                        const headerAvatar = document.getElementById('chatHeaderAvatar');
+                        const headerType = document.getElementById('chatHeaderType');
+                        
+                        if (thread.thread_info.type === 'user') {
+                            headerName.textContent = thread.thread_info.display_name || thread.thread_info.zalo_name || 'User';
+                            if (thread.thread_info.avatar) {
+                                headerAvatar.src = thread.thread_info.avatar;
+                                headerAvatar.style.display = 'block';
+                            }
+                            headerType.textContent = '👤 User';
+                        } else if (thread.thread_info.type === 'group') {
+                            headerName.textContent = thread.thread_info.name || 'Group';
+                            if (thread.thread_info.avatar) {
+                                headerAvatar.src = thread.thread_info.avatar;
+                                headerAvatar.style.display = 'block';
+                            }
+                            headerType.textContent = `👥 Group (${thread.thread_info.total_member || 0} thành viên)`;
+                        }
+                        
+                        headerId.textContent = `Thread ID: ${thread.thread_id}`;
+                    }
+                    
+                    loadMessages(currentUserId, thread.thread_id);
+                });
+                threadsList.appendChild(threadItem);
+            });
+        }
+
+        async function loadMessages(userId, threadId) {
+            const chatContainer = document.getElementById('chatContainer');
+            const chatMessages = document.getElementById('chatMessages');
+            
+            if (!chatMessages) {
+                console.error('chatMessages element not found');
+                return;
+            }
+            
+            chatMessages.innerHTML = '<div class="empty-chat">Đang tải tin nhắn...</div>';
+            
+            if (chatContainer) {
+                chatContainer.style.display = 'flex';
+            }
+            
+            // Update chat header with thread info
+            updateChatHeader();
+
+            console.log('loadMessages', userId, threadId);
+
+            try {
+                const accessToken = getAccessToken();
+                const response = await fetch(`${MESSAGES_API_BASE}/${encodeURIComponent(threadId)}?user_id=${encodeURIComponent(userId)}&limit=1000`, {
+                    method: 'GET',
+                    headers: {
+                        'accept': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Lỗi khi lấy tin nhắn');
+                }
+
+                if (data.success && data.data && data.data.messages && data.data.messages.length > 0) {
+                    displayChatMessages(data.data.messages);
+                    // Mark unread messages as read after displaying
+                    // markUnreadMessagesAsRead(data.data.messages);
+                } else if (data.success && Array.isArray(data.data)) {
+                    // Fallback: nếu data là array trực tiếp
+                    displayChatMessages(data.data);
+                    // Mark unread messages as read after displaying
+                    // markUnreadMessagesAsRead(data.data);
+                } else {
+                    chatMessages.innerHTML = '<div class="empty-chat">Không có tin nhắn nào</div>';
+                }
+            } catch (error) {
+                console.error('Error loading messages:', error);
+                chatMessages.innerHTML = `<div class="empty-chat" style="color: #c33;">Lỗi: ${error.message}</div>`;
+            }
+        }
+
+        // Update chat header with thread info
+        function updateChatHeader() {
+            // Find current thread info from threadsList
+            const selectedThread = document.querySelector('.thread-item.selected');
+            if (selectedThread) {
+                // Try to get thread info from data if available
+                // For now, just show basic info
+                document.getElementById('chatHeaderName').textContent = 'Chat';
+                document.getElementById('chatHeaderId').textContent = `Thread ID: ${currentThreadId || '-'}`;
+                
+                const typeBadge = currentThreadType === 'group' ? '👥 Group' : '👤 User';
+                document.getElementById('chatHeaderType').textContent = typeBadge;
+            }
+        }
+
+        // Display messages in old list format (for backward compatibility)
+        function displayMessages(messages) {
+            const oldMessagesList = document.getElementById('messagesList');
+            if (oldMessagesList) {
+                oldMessagesList.innerHTML = '';
+                messages.forEach(message => {
+                    displayMessageItem(oldMessagesList, message);
+                });
+                oldMessagesList.scrollTop = oldMessagesList.scrollHeight;
+            }
+        }
+
+        // Display messages in new chat UI
+        function displayChatMessages(messages) {
+            const chatMessages = document.getElementById('chatMessages');
+            chatMessages.innerHTML = '';
+            
+            if (messages.length === 0) {
+                chatMessages.innerHTML = '<div class="empty-chat">Không có tin nhắn nào</div>';
+                return;
+            }
+            
+            // Reverse messages để hiển thị từ cũ đến mới (lịch sử chat)
+            const reversedMessages = [...messages].reverse();
+            
+            reversedMessages.forEach(message => {
+                displayChatMessage(chatMessages, message);
+            });
+            
+            // Scroll to bottom
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            // Mark messages as read when scrolling near bottom (debounced)
+            if (!chatMessages._scrollHandler) {
+                chatMessages._scrollTimeout = null;
+                chatMessages._scrollHandler = () => {
+                    // Clear previous timeout
+                    if (chatMessages._scrollTimeout) {
+                        clearTimeout(chatMessages._scrollTimeout);
+                    }
+
+                    // Debounce: mark as read after 500ms of scrolling
+                    chatMessages._scrollTimeout = setTimeout(() => {
+                        const isNearBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 100;
+                        if (isNearBottom) {
+                            // Get visible unread messages
+                            const visibleUnreadMessages = Array.from(chatMessages.querySelectorAll('.message-bubble.received.unread[data-message-id]'))
+                                .filter(el => {
+                                    const rect = el.getBoundingClientRect();
+                                    const containerRect = chatMessages.getBoundingClientRect();
+                                    return rect.top >= containerRect.top && rect.bottom <= containerRect.bottom;
+                                })
+                                .map(el => parseInt(el.getAttribute('data-message-id')))
+                                .filter(id => !isNaN(id));
+
+                            if (visibleUnreadMessages.length > 0) {
+                                markMessagesAsRead(visibleUnreadMessages);
+                            }
+                        }
+                    }, 500);
+                };
+                chatMessages.addEventListener('scroll', chatMessages._scrollHandler);
+            }
+        }
+
+        // Display single message in chat UI
+        function displayChatMessage(container, message) {
+            const messageDiv = document.createElement('div');
+            const isSent = message.is_self;
+            messageDiv.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
+            
+            // Add data-message-id for tracking
+            if (message.id) {
+                messageDiv.setAttribute('data-message-id', message.id);
+            }
+            
+            // Add unread class if message is unread
+            if (!isSent && (message.read_at === null || message.read_at === undefined)) {
+                messageDiv.classList.add('unread');
+            }
+            
+            const sender = message.sender_info || {};
+            const senderName = sender.display_name || sender.zalo_name || sender.username || message.d_name || (isSent ? 'Bạn' : 'Người khác');
+            const senderAvatar = sender.avatar || '';
+            
+            let contentHtml = '';
+            
+            // Process content
+            if (message.content) {
+                if (typeof message.content === 'string') {
+                    // Convert emoji shortcuts to actual emoji before escaping
+                    const contentWithEmoji = convertEmojiShortcuts(message.content);
+                    contentHtml = `<div class="message-bubble-content">${escapeHtml(contentWithEmoji)}</div>`;
+                } else if (typeof message.content === 'object') {
+                    if (message.msg_type === 'chat.photo' || message.msg_type === 'photo') {
+                        const imageUrl = message.content.href || message.content.thumb || message.content.hd || '';
+                        if (imageUrl) {
+                            contentHtml = `
+                                <div class="message-bubble-content">
+                                    <img style="max-width: 300px;" src="${escapeHtml(imageUrl)}" 
+                                         class="message-bubble-image"
+                                         onclick="window.open('${escapeHtml(imageUrl)}', '_blank')"
+                                         onerror="this.parentElement.innerHTML='<div style=\\'color: #999; padding: 8px;\\'>Không thể tải hình ảnh</div>'">
+                                    ${message.content.description ? `<div style="margin-top: 8px; font-size: 12px;">${escapeHtml(convertEmojiShortcuts(message.content.description))}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    } else if (message.msg_type === 'chat.sticker') {
+                        const stickerUrl = message.content.stickerUrl || message.content.sticker_url || '';
+                        const stickerSpriteUrl = message.content.stickerSpriteUrl || message.content.sticker_sprite_url || '';
+                        const stickerText = message.content.text || '';
+                        const imageUrl = stickerUrl || stickerSpriteUrl;
+                        
+                        if (imageUrl) {
+                            contentHtml = `
+                                <div class="message-bubble-content">
+                                    <img src="${escapeHtml(imageUrl)}" 
+                                         class="message-bubble-sticker"
+                                         onclick="window.open('${escapeHtml(imageUrl)}', '_blank')"
+                                         onerror="this.parentElement.innerHTML='<div style=\\'color: #999; padding: 8px;\\'>Không thể tải sticker</div>'">
+                                    ${stickerText ? `<div style="margin-top: 4px; font-size: 11px; opacity: 0.8;">${escapeHtml(convertEmojiShortcuts(stickerText))}</div>` : ''}
+                                </div>
+                            `;
+                        }
+                    } else if (message.msg_type === 'share.file') {
+                        const fileUrl = message.content.href || '';
+                        const fileName = message.content.title || 'File không có tên';
+                        let fileSize = '';
+                        let fileExt = '';
+                        
+                        if (message.content.params) {
+                            try {
+                                const params = typeof message.content.params === 'string' 
+                                    ? JSON.parse(message.content.params) 
+                                    : message.content.params;
+                                fileSize = params.fileSize ? formatFileSize(params.fileSize) : '';
+                                fileExt = params.fileExt || '';
+                            } catch (e) {}
+                        }
+                        
+                        if (fileUrl) {
+                            contentHtml = `
+                                <div class="message-bubble-content">
+                                    <div class="message-bubble-file">
+                                        <div style="font-size: 24px;">📎</div>
+                                        <div style="flex: 1;">
+                                            <div style="font-weight: 600; margin-bottom: 4px;">${escapeHtml(fileName)}</div>
+                                            ${fileSize || fileExt ? `<div style="font-size: 11px; opacity: 0.7;">${fileSize}${fileSize && fileExt ? ' • ' : ''}${fileExt ? escapeHtml(fileExt.toUpperCase()) : ''}</div>` : ''}
+                                        </div>
+                                        <button onclick="downloadFile('${escapeHtml(fileUrl)}')" style="padding: 6px 12px; background: ${isSent ? 'rgba(255,255,255,0.2)' : '#667eea'}; color: ${isSent ? 'white' : 'white'}; border: none; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer;">
+                                            Tải
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    }
+                    
+                    if (!contentHtml) {
+                        contentHtml = `<div class="message-bubble-content"><pre style="white-space: pre-wrap; font-size: 12px;">${escapeHtml(JSON.stringify(message.content, null, 2))}</pre></div>`;
+                    }
+                } else {
+                    const contentWithEmoji = convertEmojiShortcuts(String(message.content));
+                    contentHtml = `<div class="message-bubble-content">${escapeHtml(contentWithEmoji)}</div>`;
+                }
+            } else {
+                contentHtml = '<div class="message-bubble-content" style="opacity: 0.7; font-style: italic;">[Không có nội dung]</div>';
+            }
+            
+            // Show sender name for received messages in groups
+            let senderNameHtml = '';
+            if (!isSent && senderName && senderName !== 'Người khác') {
+                senderNameHtml = `<div class="message-sender-name">${escapeHtml(senderName)}</div>`;
+            }
+            
+            const timeStr = new Date(message.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+            
+            messageDiv.innerHTML = `
+                ${senderNameHtml}
+                ${contentHtml}
+                <div class="message-bubble-time">${timeStr}</div>
+            `;
+            
+            container.appendChild(messageDiv);
+        }
+
+        // Display message item in old format (for compatibility)
+        function displayMessageItem(container, message) {
+            const messageItem = document.createElement('div');
+            messageItem.className = `message-item ${message.is_self ? 'is-self' : ''}`;
+            
+            // ... existing displayMessages logic ...
+            const sender = message.sender_info || {};
+            const senderName = sender.display_name || sender.zalo_name || sender.username || message.d_name || (message.is_self ? 'Bạn' : 'Người khác');
+            const senderAvatar = sender.avatar || '';
+            
+            // Process content (same as before)
+            let contentHtml = '';
+            if (message.content) {
+                if (typeof message.content === 'string') {
+                    const contentWithEmoji = convertEmojiShortcuts(message.content);
+                    contentHtml = `<div class="message-content">${escapeHtml(contentWithEmoji)}</div>`;
+                } else if (typeof message.content === 'object') {
+                    if (message.msg_type === 'chat.photo' || message.msg_type === 'photo') {
+                        const imageUrl = message.content.href || message.content.thumb || message.content.hd || '';
+                        if (imageUrl) {
+                            contentHtml = `
+                                <div class="message-content">
+                                    <img src="${escapeHtml(imageUrl)}" 
+                                         style="max-width: 100%; max-height: 150px; border-radius: 8px; margin-top: 8px; cursor: pointer;" 
+                                         onclick="window.open('${escapeHtml(imageUrl)}', '_blank')"
+                                         onerror="this.parentElement.innerHTML='<div style=\\'color: #999;\\'>Không thể tải hình ảnh</div>'">
+                                    ${message.content.description ? `<div style="margin-top: 8px; color: #666;">${escapeHtml(convertEmojiShortcuts(message.content.description))}</div>` : ''}
+                                </div>
+                            `;
+                        } else {
+                            contentHtml = `<div class="message-content"><pre>${escapeHtml(JSON.stringify(message.content, null, 2))}</pre></div>`;
+                        }
+                    } else if (message.msg_type === 'chat.sticker') {
+                        const stickerUrl = message.content.stickerUrl || message.content.sticker_url || '';
+                        const stickerSpriteUrl = message.content.stickerSpriteUrl || message.content.sticker_sprite_url || '';
+                        const stickerText = message.content.text || '';
+                        
+                        if (stickerUrl) {
+                            contentHtml = `
+                                <div class="message-content">
+                                    <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px;">
+                                        <img src="${escapeHtml(stickerUrl)}" 
+                                             style="max-width: 130px; max-height: 130px; border-radius: 8px; cursor: pointer;" 
+                                             onclick="window.open('${escapeHtml(stickerUrl)}', '_blank')"
+                                             onerror="this.style.display='none'">
+                                        ${stickerText ? `<span style="color: #666; font-size: 12px;">${escapeHtml(stickerText)}</span>` : ''}
+                                    </div>
+                                    ${message.content.totalFrames > 1 ? `<div style="font-size: 11px; color: #999; margin-top: 4px;">${message.content.totalFrames} frames, ${message.content.duration}ms</div>` : ''}
+                                </div>
+                            `;
+                        } else if (stickerSpriteUrl) {
+                            contentHtml = `
+                                <div class="message-content">
+                                    <img src="${escapeHtml(stickerSpriteUrl)}" 
+                                         style="max-width: 130px; max-height: 130px; border-radius: 8px; cursor: pointer;" 
+                                         onclick="window.open('${escapeHtml(stickerSpriteUrl)}', '_blank')"
+                                         onerror="this.parentElement.innerHTML='<div style=\\'color: #999;\\'>Không thể tải sticker</div>'">
+                                    ${stickerText ? `<div style="color: #666; font-size: 12px; margin-top: 4px;">${escapeHtml(stickerText)}</div>` : ''}
+                                </div>
+                            `;
+                        } else {
+                            contentHtml = `<div class="message-content"><pre>${escapeHtml(JSON.stringify(message.content, null, 2))}</pre></div>`;
+                        }
+                    } else if (message.msg_type === 'share.file') {
+                        const fileUrl = message.content.href || '';
+                        const fileName = message.content.title || 'File không có tên';
+                        let fileSize = '';
+                        let fileExt = '';
+                        
+                        if (message.content.params) {
+                            try {
+                                const params = typeof message.content.params === 'string' 
+                                    ? JSON.parse(message.content.params) 
+                                    : message.content.params;
+                                fileSize = params.fileSize ? formatFileSize(params.fileSize) : '';
+                                fileExt = params.fileExt || '';
+                            } catch (e) {}
+                        }
+                        
+                        if (fileUrl) {
+                            contentHtml = `
+                                <div class="message-content">
+                                    <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 12px; background: #f5f5f5; border-radius: 8px;">
+                                        <div style="font-size: 32px;">📎</div>
+                                        <div style="flex: 1;">
+                                            <div style="font-weight: 600; color: #333; margin-bottom: 4px;">${escapeHtml(fileName)}</div>
+                                            ${fileSize || fileExt ? `<div style="font-size: 12px; color: #666;">${fileSize}${fileSize && fileExt ? ' • ' : ''}${fileExt ? escapeHtml(fileExt.toUpperCase()) : ''}</div>` : ''}
+                                        </div>
+                                        <button onclick="downloadFile('${escapeHtml(fileUrl)}')" style="padding: 8px 16px; background: #667eea; color: white; border: none; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer;">
+                                            Tải xuống
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        } else {
+                            contentHtml = `<div class="message-content"><pre>${escapeHtml(JSON.stringify(message.content, null, 2))}</pre></div>`;
+                        }
+                    } else {
+                        contentHtml = `<div class="message-content"><pre>${escapeHtml(JSON.stringify(message.content, null, 2))}</pre></div>`;
+                    }
+                } else {
+                    const contentWithEmoji = convertEmojiShortcuts(String(message.content));
+                    contentHtml = `<div class="message-content">${escapeHtml(contentWithEmoji)}</div>`;
+                }
+            } else {
+                contentHtml = '<div class="message-content" style="color: #999; font-style: italic;">[Không có nội dung]</div>';
+            }
+            
+            // Message type badge
+            let messageTypeBadge = '';
+            if (message.msg_type) {
+                const typeColors = {
+                    'webchat': '#667eea',
+                    'chat.photo': '#4caf50',
+                    'photo': '#4caf50',
+                    'chat.sticker': '#ff9800',
+                    'share.file': '#9c27b0',
+                    'text': '#2196f3'
+                };
+                const badgeColor = typeColors[message.msg_type] || '#666';
+                const typeLabels = {
+                    'webchat': 'Chat',
+                    'chat.photo': 'Photo',
+                    'photo': 'Photo',
+                    'chat.sticker': 'Sticker',
+                    'share.file': 'File',
+                    'text': 'Text'
+                };
+                const typeLabel = typeLabels[message.msg_type] || message.msg_type;
+                messageTypeBadge = `<span style="background: ${badgeColor}; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 4px;">${typeLabel}</span>`;
+            }
+            
+            // Message class badge
+            let messageClassBadge = '';
+            if (message.message_class) {
+                const classColor = message.message_class === 'UserMessage' ? '#667eea' : '#4caf50';
+                messageClassBadge = `<span style="background: ${classColor}; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 4px;">${message.message_class}</span>`;
+            }
+
+            messageItem.innerHTML = `
+                <div style="display: flex; align-items: flex-start; gap: 12px;">
+                    ${senderAvatar ? `<img src="${escapeHtml(senderAvatar)}" 
+                                          style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" 
+                                          onerror="this.style.display='none'">` : ''}
+                    <div style="flex: 1;">
+                        <div class="message-header">
+                            <div style="display: flex; align-items: center;">
+                                <span class="message-sender">${escapeHtml(senderName)}</span>
+                                ${messageTypeBadge}
+                                ${messageClassBadge}
+                            </div>
+                            <span class="message-time">${new Date(message.created_at).toLocaleString('vi-VN')}</span>
+                        </div>
+                        ${contentHtml}
+                        <div style="font-size: 11px; color: #999; margin-top: 4px;">
+                            ${message.is_self ? '✓ Tự gửi' : '← Nhận được'} | ID: ${message.id || 'N/A'}
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(messageItem);
+        }
+
+        // Mark messages as read
+        // @param {Array<number>|null} messageIds - Mảng message IDs (optional, nếu null sẽ mark all)
+        // @param {boolean} markAll - Nếu true, mark toàn bộ tin nhắn
+        // @param {string} threadId - Thread ID (required nếu markAll = true và muốn mark trong thread)
+        function markMessagesAsRead(messageIds = null, markAll = false, threadId = null) {
+            if (!socket || !socket.connected) {
+                console.warn('Socket not connected, cannot mark messages as read');
+                return;
+            }
+
+            const data = {};
+
+            if (markAll) {
+                // Mark toàn bộ
+                if (!currentUserId) {
+                    console.error('❌ user_id is required for mark all');
+                    return;
+                }
+
+                data.mark_all = true;
+                data.user_id = currentUserId;
+
+                if (threadId) {
+                    // Mark toàn bộ trong thread
+                    data.thread_id = threadId;
+                    console.log(`📖 Marking all messages as read in thread: ${threadId}`);
+                } else {
+                    // Mark toàn bộ của user (tất cả threads)
+                    console.log(`📖 Marking all messages as read for user: ${currentUserId}`);
+                }
+            } else if (messageIds && Array.isArray(messageIds) && messageIds.length > 0) {
+                // Mark theo IDs cụ thể
+                // Filter out invalid IDs
+                const validIds = messageIds.filter(id => typeof id === 'number' && id > 0);
+                if (validIds.length === 0) {
+                    return;
+                }
+
+                data.ids = validIds;
+                console.log('📖 Marking messages as read:', validIds);
+            } else {
+                console.warn('❌ Either messageIds or markAll must be provided');
+                return;
+            }
+
+            socket.emit('zalo:mark-messages-read', data, (response) => {
+                if (response.success) {
+                    console.log(`✅ Marked ${response.updated_count} messages as read`);
+                    
+                    if (markAll) {
+                        // Remove unread class from all unread messages in chat
+                        const chatMessages = document.getElementById('chatMessages');
+                        if (chatMessages) {
+                            const unreadMessages = chatMessages.querySelectorAll('.message-bubble.received.unread');
+                            unreadMessages.forEach(el => {
+                                el.classList.remove('unread');
+                            });
+                        }
+                        
+                        // Refresh thread list to update unread_count
+                        if (currentUserId) {
+                            loadThreads(currentUserId);
+                        }
+                    } else if (messageIds) {
+                        // Update UI: remove unread indicator for specific messages
+                        messageIds.forEach(messageId => {
+                            const messageElement = document.querySelector(`[data-message-id="${messageId}"]`);
+                            if (messageElement) {
+                                messageElement.classList.remove('unread');
+                                // Update read_at indicator if exists
+                                const readIndicator = messageElement.querySelector('.read-indicator');
+                                if (readIndicator) {
+                                    readIndicator.textContent = '✓ Đã đọc';
+                                    readIndicator.style.color = '#4caf50';
+                                }
+                            }
+                        });
+                    }
+                } else {
+                    console.error('❌ Error marking messages as read:', response.message);
+                    alert(`Lỗi: ${response.message}`);
+                }
+            });
+        }
+
+        // Mark unread messages as read from messages array
+        // @param {Array} messages - Mảng messages
+        // @param {boolean} markAll - Nếu true, mark toàn bộ trong thread thay vì chỉ các messages trong array
+        function markUnreadMessagesAsRead(messages, markAll = false) {
+            if (markAll && currentThreadId) {
+                // Mark toàn bộ trong thread
+                markMessagesAsRead(null, true, currentThreadId);
+                return;
+            }
+
+            if (!messages || !Array.isArray(messages)) {
+                return;
+            }
+
+            // Get all unread message IDs (is_self = false and read_at is null)
+            const unreadMessageIds = messages
+                .filter(msg => !msg.is_self && (msg.read_at === null || msg.read_at === undefined))
+                .map(msg => msg.id)
+                .filter(id => id !== null && id !== undefined);
+
+            if (unreadMessageIds.length > 0) {
+                console.log(`📖 Found ${unreadMessageIds.length} unread messages, marking as read...`);
+                markMessagesAsRead(unreadMessageIds, false);
+            }
+        }
+
+        // Mark all messages as read in current thread
+        // @param {string} threadId - Thread ID (optional, nếu không có sẽ dùng currentThreadId)
+        function markAllMessagesAsReadInThread(threadId = null) {
+            const targetThreadId = threadId || currentThreadId;
+            
+            if (targetThreadId && currentUserId) {
+                markMessagesAsRead(null, true, targetThreadId);
+            } else {
+                console.warn('❌ threadId and currentUserId are required to mark all messages');
+                alert('Vui lòng chọn thread và đảm bảo user_id đã được set');
+            }
+        }
+
+        // Mark all messages as read for current user (all threads)
+        function markAllMessagesAsReadForUser() {
+            if (currentUserId) {
+                markMessagesAsRead(null, true, null);
+            } else {
+                console.warn('❌ currentUserId is required to mark all messages');
+            }
+        }
+
+        // Handle new message from Socket.IO
+        function handleNewMessage(data) {
+            if (!data || !data.message) return;
+
+            const message = data.message;
+            const chatContainer = document.getElementById('chatContainer');
+            const chatMessages = document.getElementById('chatMessages');
+            
+            // Only show if we're viewing messages and this message belongs to current thread
+            if (chatContainer && chatContainer.style.display !== 'none' && 
+                currentThreadId && 
+                (message.thread_id === currentThreadId || 
+                 (message.thread_id === null && currentThreadId))) {
+                // Add new message to chat
+                displayChatMessage(chatMessages, message);
+                // Scroll to bottom
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+                
+                // Mark this message as read if it's from someone else
+                if (!message.is_self && message.id) {
+                    markMessagesAsRead([message.id]);
+                }
+            } else {
+                // Show notification or update thread list
+                console.log('New message received but not in current view:', message);
+            }
+        }
+
+        // Add single message to display (legacy function - now redirects to chat UI)
+        function addMessageToDisplay(message) {
+            const chatContainer = document.getElementById('chatContainer');
+            const chatMessages = document.getElementById('chatMessages');
+            
+            if (chatContainer && chatContainer.style.display !== 'none' && chatMessages) {
+                displayChatMessage(chatMessages, message);
+                // Scroll to bottom
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+        }
+
+        // Show send message form (now handled by chat input area)
+        function showSendMessageForm() {
+            // Chat input area is always visible when chat container is shown
+            // No need to show/hide separately
+        }
+
+        // Hide send message form (now handled by chat input area)
+        function hideSendMessageForm() {
+            // Chat input area is always visible when chat container is shown
+            // No need to show/hide separately
+        }
+
+        // Send message via Socket.IO
+        function sendMessage() {
+            const messageInput = document.getElementById('sendMessageInput');
+            const message = messageInput.value.trim();
+            
+            if (!message) {
+                alert('Vui lòng nhập tin nhắn');
+                return;
+            }
+
+            if (!socket || !socket.connected) {
+                alert('Socket.IO chưa kết nối. Vui lòng kiểm tra lại token.');
+                return;
+            }
+
+            if (!currentThreadId || !currentUserId) {
+                alert('Vui lòng chọn một thread để gửi tin nhắn');
+                return;
+            }
+
+            // Clear input ngay sau khi emit
+            messageInput.value = '';
+
+            // Chuẩn bị client_data (có thể tùy biến theo nhu cầu)
+            const client_data = {
+                timestamp: new Date().toISOString(),
+                thread_id: currentThreadId,
+                thread_type: currentThreadType || 'user',
+                user_id: currentUserId,
+                // Có thể thêm các field khác tùy nhu cầu
+                metadata: {},
+                tags: [],
+                custom_fields: {}
+            };
+
+            socket.emit('zalo:send-message', {
+                message: message,
+                thread_id: currentThreadId,
+                user_id: currentUserId,
+                thread_type: currentThreadType || 'user',
+                client_data: client_data
+            }, (response) => {
+                if (response.success) {
+                    console.log('✅ Message sent successfully:', response.data);
+                    // Input đã được clear ở trên
+                } else {
+                    alert('Lỗi gửi tin nhắn: ' + response.message);
+                    // Nếu có lỗi, có thể khôi phục lại message (optional)
+                    // messageInput.value = message;
+                }
+            });
+        }
+
+        // Send file via HTTP API
+        async function sendFileMessage() {
+            const fileInput = document.getElementById('sendFileInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                return;
+            }
+
+            if (!currentThreadId || !currentUserId) {
+                alert('Vui lòng chọn một thread để gửi file');
+                fileInput.value = '';
+                return;
+            }
+
+            const accessToken = getAccessToken();
+            if (!accessToken) {
+                alert('Vui lòng nhập Access Token');
+                fileInput.value = '';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            // Optional: add message text
+            const messageInput = document.getElementById('sendMessageInput');
+            const messageText = messageInput.value.trim();
+
+            try {
+                // Chuẩn bị client_data (tương tự như sendMessage)
+                const client_data = {
+                    timestamp: new Date().toISOString(),
+                    thread_id: currentThreadId,
+                    thread_type: currentThreadType || 'user',
+                    user_id: currentUserId,
+                    metadata: {},
+                    tags: [],
+                    custom_fields: {}
+                };
+
+                // Build query string
+                const queryParams = new URLSearchParams();
+                queryParams.append('thread_id', currentThreadId);
+                if (currentUserId) {
+                    queryParams.append('user_id', currentUserId);
+                }
+                // Normalize thread_type to lowercase
+                const threadType = (currentThreadType || 'user').toLowerCase();
+                if (threadType === 'user' || threadType === 'group') {
+                    queryParams.append('thread_type', threadType);
+                }
+                if (messageText) {
+                    queryParams.append('message', messageText);
+                }
+                // Thêm client_data dưới dạng JSON string
+                queryParams.append('client_data', JSON.stringify(client_data));
+
+                const url = `${FILE_UPLOAD_API}?${queryParams.toString()}`;
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    console.log('✅ File sent successfully:', data);
+                    fileInput.value = '';
+                    messageInput.value = '';
+                    // File message will appear when received via socket or can reload
+                } else {
+                    alert('Lỗi gửi file: ' + (data.message || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Error sending file:', error);
+                alert('Lỗi gửi file: ' + error.message);
+            } finally {
+                fileInput.value = '';
+            }
+        }
+
+        function backToUsers() {
+            if (threadsList) threadsList.style.display = 'none';
+            if (threadsTitle) threadsTitle.style.display = 'none';
+            const chatContainer = document.getElementById('chatContainer');
+            if (chatContainer) chatContainer.style.display = 'none';
+            if (messagesTitle) messagesTitle.style.display = 'none';
+            currentUserId = null;
+            currentThreadId = null;
+            document.querySelectorAll('.thread-item').forEach(item => item.classList.remove('selected'));
+        }
+
+        function backToThreads() {
+            const chatContainer = document.getElementById('chatContainer');
+            const messagesTitle = document.getElementById('messagesTitle');
+            
+            if (chatContainer) chatContainer.style.display = 'none';
+            if (messagesTitle) messagesTitle.style.display = 'none';
+            currentThreadId = null;
+            currentThreadType = null;
+            document.querySelectorAll('.message-item').forEach(item => item.classList.remove('selected'));
+        }
+
+        function hideUsersMessages() {
+            usersError.classList.remove('show');
+        }
+
+        function showUsersError(message) {
+            usersError.textContent = message;
+            usersError.classList.add('show');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Convert emoji shortcuts to actual emoji
+        function convertEmojiShortcuts(text) {
+            if (!text || typeof text !== 'string') return text;
+            
+            // Mapping emoji shortcuts (common ones and Zalo-specific)
+            const emojiMap = {
+                ':!': '😮',
+                ':)': '🙂',
+                ':-)': '🙂',
+                ':D': '😀',
+                ':-D': '😀',
+                ':(': '☹️',
+                ':-(': '☹️',
+                ':P': '😛',
+                ':-P': '😛',
+                ';)': '😉',
+                ';-)': '😉',
+                ':O': '😮',
+                ':-O': '😮',
+                ':*': '😘',
+                ':-*': '😘',
+                ':|': '😐',
+                ':-|': '😐',
+                ':/': '😕',
+                ':-/': '😕',
+                ':\\': '😕',
+                ':-\\': '😕',
+                ':$': '😳',
+                ':-$': '😳',
+                ':@': '😠',
+                ':-@': '😠',
+                ':3': '😊',
+                ':-3': '😊',
+                '<3': '❤️',
+                '</3': '💔',
+                ':*': '😘',
+                'B-)': '😎',
+                'B)': '😎',
+                'o:)': '😇',
+                'O:)': '😇',
+                'o:(': '😟',
+                'O:(': '😟',
+            };
+            
+            let result = text;
+            
+            // Sort by length (longest first) to avoid partial matches
+            const sortedKeys = Object.keys(emojiMap).sort((a, b) => b.length - a.length);
+            
+            // Replace emoji shortcuts
+            sortedKeys.forEach(shortcut => {
+                const regex = new RegExp(shortcut.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+                result = result.replace(regex, emojiMap[shortcut]);
+            });
+            
+            return result;
+        }
+
+        function formatFileSize(bytes) {
+            if (!bytes) return '';
+            const size = parseInt(bytes);
+            if (size < 1024) return size + ' B';
+            if (size < 1024 * 1024) return (size / 1024).toFixed(1) + ' KB';
+            if (size < 1024 * 1024 * 1024) return (size / (1024 * 1024)).toFixed(1) + ' MB';
+            return (size / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+        }
+
+        // Load friends list
+        async function loadFriends(userId) {
+            if (!userId) {
+                alert('Vui lòng chọn một Zalo CN từ danh sách trước');
+                return;
+            }
+
+            hideUsersMessages();
+            usersLoading.classList.add('show');
+            loadFriendsBtn.disabled = true;
+            loadFriendsBtn.textContent = 'Đang tải...';
+
+            try {
+                const accessToken = getAccessToken();
+                const queryParams = new URLSearchParams({
+                    user_id: userId,
+                    count: 20000,
+                    page: 1
+                });
+
+                const response = await fetch(`${FRIENDS_API_BASE}?${queryParams.toString()}`, {
+                    method: 'GET',
+                    headers: {
+                        'accept': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        throw new Error('Access token không hợp lệ');
+                    }
+                    throw new Error(data.message || 'Lỗi khi lấy danh sách bạn bè');
+                }
+
+                if (data.success && data.data && Array.isArray(data.data)) {
+                    displayFriends(data.data, data.total || data.data.length, data.user_id);
+                } else {
+                    friendsList.innerHTML = '<div class="empty-state">Không tìm thấy bạn bè nào</div>';
+                    friendsSection.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error loading friends:', error);
+                showUsersError(error.message || 'Có lỗi xảy ra khi tải danh sách bạn bè');
+            } finally {
+                usersLoading.classList.remove('show');
+                loadFriendsBtn.disabled = false;
+                loadFriendsBtn.textContent = '👥 Lấy danh sách bạn bè';
+            }
+        }
+
+        // Display friends list
+        function displayFriends(friends, total, userId) {
+            if (!friendsList) {
+                console.error('friendsList element not found');
+                return;
+            }
+
+            // Update info
+            if (friendsInfo) {
+                friendsInfo.textContent = `Tổng: ${total} bạn bè`;
+            }
+
+            // Show friends section
+            friendsSection.style.display = 'block';
+
+            if (friends.length === 0) {
+                friendsList.innerHTML = '<div class="empty-state">Không có bạn bè nào</div>';
+                return;
+            }
+
+            friendsList.innerHTML = '';
+            friends.forEach((friend, index) => {
+                const friendItem = document.createElement('div');
+                friendItem.className = 'user-item';
+                friendItem.style.cursor = 'pointer';
+                friendItem.style.marginBottom = '10px';
+
+                const avatar = friend.avatar || friend.thumb || '';
+                const displayName = friend.display_name || friend.name || friend.zalo_name || 'Không có tên';
+                const zaloName = friend.zalo_name || friend.username || '';
+                const uid = friend.uid || friend.user_id || '';
+                const phone = friend.phone || '';
+                const gender = friend.gender === '1' ? 'Nam' : friend.gender === '0' ? 'Nữ' : 'Không xác định';
+
+                friendItem.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        ${avatar ? `
+                            <img src="${escapeHtml(avatar)}" 
+                                 class="user-avatar" 
+                                 style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover; flex-shrink: 0;"
+                                 onerror="this.style.display='none'">
+                        ` : '<div style="width: 50px; height: 50px; border-radius: 50%; background: #e0e0e0; display: flex; align-items: center; justify-content: center; font-size: 20px;">👤</div>'}
+                        <div style="flex: 1; min-width: 0;">
+                            <div class="user-name" style="font-weight: 600; font-size: 16px; margin-bottom: 4px;">
+                                ${escapeHtml(displayName)}
+                            </div>
+                            ${zaloName && zaloName !== displayName ? `
+                                <div style="font-size: 12px; color: #666; margin-bottom: 2px;">
+                                    Zalo: ${escapeHtml(zaloName)}
+                                </div>
+                            ` : ''}
+                            ${uid ? `
+                                <div style="font-size: 11px; color: #999; margin-bottom: 2px;">
+                                    ID: <code style="background: #f5f5f5; padding: 2px 4px; border-radius: 3px; font-size: 10px;">${escapeHtml(uid)}</code>
+                                </div>
+                            ` : ''}
+                            ${phone ? `
+                                <div style="font-size: 12px; color: #666; margin-bottom: 2px;">
+                                    📱 ${escapeHtml(phone)}
+                                </div>
+                            ` : ''}
+                            <div style="font-size: 11px; color: #999;">
+                                ${gender}
+                            </div>
+                        </div>
+                        <button 
+                            onclick="event.stopPropagation(); startChatWithFriend('${escapeHtml(uid)}', '${escapeHtml(displayName)}', '${escapeHtml(avatar)}')" 
+                            style="padding: 6px 12px; background: #667eea; color: white; border: none; border-radius: 6px; font-size: 12px; cursor: pointer; white-space: nowrap;"
+                            ${!uid ? 'disabled' : ''}
+                        >
+                            💬 Chat
+                        </button>
+                    </div>
+                `;
+
+                // Click to view details or start chat
+                friendItem.addEventListener('click', () => {
+                    if (uid) {
+                        startChatWithFriend(uid, displayName, avatar);
+                    }
+                });
+
+                friendsList.appendChild(friendItem);
+            });
+
+            // Scroll to top
+            friendsList.scrollTop = 0;
+        }
+
+        // Start chat with a friend
+        async function startChatWithFriend(friendUid, friendName, friendAvatar) {
+            if (!friendUid) {
+                alert('Không có User ID để bắt đầu trò chuyện');
+                return;
+            }
+
+            if (!currentUserId) {
+                alert('Vui lòng chọn một Zalo CN từ danh sách trước khi bắt đầu trò chuyện');
+                return;
+            }
+
+            try {
+                // Set thread info
+                currentThreadId = friendUid;
+                currentThreadType = 'user';
+
+                // Hide friends section (optional, or keep it visible)
+                // friendsSection.style.display = 'none';
+
+                // Show chat container
+                const chatContainer = document.getElementById('chatContainer');
+                const chatHeaderName = document.getElementById('chatHeaderName');
+                const chatHeaderId = document.getElementById('chatHeaderId');
+                const chatHeaderAvatar = document.getElementById('chatHeaderAvatar');
+                const chatHeaderType = document.getElementById('chatHeaderType');
+
+                if (chatContainer) {
+                    chatContainer.style.display = 'flex';
+                }
+                if (chatHeaderName) {
+                    chatHeaderName.textContent = friendName || 'Chat';
+                }
+                if (chatHeaderId) {
+                    chatHeaderId.textContent = `Thread ID: ${friendUid}`;
+                }
+                if (chatHeaderAvatar && friendAvatar) {
+                    chatHeaderAvatar.src = friendAvatar;
+                    chatHeaderAvatar.style.display = 'block';
+                }
+                if (chatHeaderType) {
+                    chatHeaderType.textContent = '👤 User';
+                }
+
+                // Load messages
+                await loadMessages(currentUserId, friendUid);
+            } catch (error) {
+                console.error('Error starting chat with friend:', error);
+                alert(`Lỗi khi bắt đầu trò chuyện: ${error.message || 'Có lỗi xảy ra'}`);
+            }
+        }
+
+        function downloadFile(url) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noreferrer'; // Không gửi Referer header
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>
+

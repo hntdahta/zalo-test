@@ -1,0 +1,21 @@
+{
+  "watch": [
+    "routes",
+    "controllers",
+    "models",
+    "services",
+    "utils",
+    "enum",
+    "DAL",
+    "tradeCustom",
+    "jobs",
+    "telegramSignalBusiness",
+    "tradeBussiness",
+    "middleware",
+    "index.js",
+    "schemas",
+    "cronjobs"
+  ],
+  "ext": "js,json",
+  "exec": "NODE_ENV=development node --max-http-header-size=131072 index.js"
+}
